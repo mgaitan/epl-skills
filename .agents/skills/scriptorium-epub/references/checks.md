@@ -83,6 +83,16 @@ Fuentes: I `3.3.2.3.ErroresMaquetacion.xhtml`, `3.3.2.4.ErroresEPL.xhtml` y `3.4
 
 Seleccionar reglas por versión EPUB y Base: «actual» en el manual significa Base 2.0 en su fecha, no la revisión más reciente del proyecto. FlightCrew, EPUBCheck y ePLValidator se presentan como complementarios, no equivalentes (I `3.4.1.Generalidades.xhtml`). Sin acceso a esos validadores, no afirmar sus resultados.
 
+## Incidencias de ePLCombi antes de la entrega
+
+| Código del informe | Comprobación |
+| --- | --- |
+| 08, regeneración de TOC | Compara el título exacto de `dc:title` y `docTitle/text` del NCX. El Manual I documenta esa comparación. Si el mensaje pide regeneración, sigue `sigil.md` para generar el NCX desde los encabezados y después el índice HTML. Coteja etiquetas, destinos, orden y niveles. Confirma el resultado con el mismo validador si está disponible. |
+| 63, fecha de modificación | Compara `dc:date[@opf:event="modification"]` con la firma `.tfecha` de `titulo.xhtml` después del último guardado. Usa el mismo día en formato `AAAA-MM-DD` y `DD.MM.AAAA`, respectivamente. El auditor local lo comprueba. |
+| 88, retorno de nota | Deja un espacio inmediatamente antes de `<a href="…#rfN">&lt;&lt;</a>` y comprueba el viaje de ida y vuelta. El auditor local marca el retorno pegado al texto. |
+| 101, selector sin uso | Comprueba cada selector, incluidas las alternativas en una regla separadas por comas, en los XHTML que cargan la hoja. Verifica combinadores como `h2 + p` con la estructura real. Sigil ofrece **Herramientas → Borrar selectores sin usar de las hojas de estilo**. Revisa la selección y el diff, y limita los cambios a hojas editables. Conserva `epl.css` byte a byte. |
+| 153, imagen ausente | Busca el nombre también en comentarios de CSS editable. Los ejemplos comentados de `asterisco3.png` y `comilla1.png` han producido este aviso. Retira las rutas de ejemplo cuando la imagen no se use. Si se usa, comprueba archivo, ruta y manifiesto. El auditor local señala referencias a recursos ausentes en comentarios CSS como advertencias. |
+
 ## Fidelidad y mantenimiento
 
 - Patrones y reemplazos conservan sus literales originales. Las entidades de los XHTML del manual se decodificaron una sola vez para recuperar el código mostrado; no se normalizaron comillas, guiones ni espacios del patrón.
