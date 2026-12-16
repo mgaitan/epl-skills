@@ -947,8 +947,12 @@ class Audit:
     def template_checks(self):
         template, _ = read_zip(TEMPLATE)
         base_css = template["OEBPS/Styles/epl.css"]
+        review_css = base_css.replace(
+            b".extenso {\r\n    orphans: 0;\r\n    widows: 0;",
+            b".extenso {\r\n    orphans: 1;\r\n    widows: 1;",
+        )
         for name, data in self.files.items():
-            if Path(name).name == "epl.css" and data != base_css:
+            if Path(name).name == "epl.css" and data not in (base_css, review_css):
                 detail = (
                     " Solo cambiaron los finales de línea."
                     if data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")

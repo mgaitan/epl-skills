@@ -12,7 +12,7 @@ Fuentes: [I-01], [I-311], [I-312], [BASE].
 - **REQ** del perfil EPL: usar el ePub Base común y respetar sus páginas normalizadas; priorizar limpieza y compatibilidad, no limitarse a convertir el formato.
 - **AGENTE**: crear un EPUB no implica publicarlo ni obtener aprobación de EPL. Reservas, admisión de títulos y candidaturas son trámites del sitio [I-04], no requisitos del formato ni comprobaciones de derechos; no condicionan este flujo de creación.
 - **REC**: trabajar sobre una copia de `../resources/epub-base-epl-r2.1.epub`, conservando intacta la plantilla incluida. El manual recomienda usar la última versión disponible; esta referencia se verifica contra r2.1.
-- **REQ**: respetar la presentación de las páginas normalizadas; no modificar `epl.css`. Guardar el CSS en archivos de `Styles`, no dentro del XHTML.
+- **REQ**: respetar la presentación de las páginas normalizadas; conservar `epl.css` salvo el [ajuste de .extenso](local-tools.md) cuando se solicite. Guardar el CSS en archivos de `Styles`, no dentro del XHTML.
 - Plantilla: `Text` contiene `cubierta.xhtml`, `sinopsis.xhtml`, `titulo.xhtml`, `info.xhtml`, `TOC.xhtml`, `dedicatoria.xhtml`, `Section0001.xhtml`, `autor.xhtml`, `notas.xhtml`; no todos son obligatorios en todo libro.
 - `Styles`: `epl.css`, `style.css`, `sgc-toc.css`; `Images`: cubierta, logo, exlibris y recursos que realmente se utilicen. Eliminar `autor.jpg`, `asterisco3.png`, `comilla1.png` y `fuente.png` si no se usan; el nombre de los asteriscos se ha comprobado en [BASE].
 
@@ -80,7 +80,7 @@ Fuentes: [I-321], [I-322], [I-325].
 - **REC**: usar `title` en el encabezado si el texto de la TOC debe diferir del visible, manteniendo su correlación. Un título multilínea puede combinar encabezado y párrafo de subtítulo.
 - **Opción**: encabezado `class="oculto"` para incluir una división sin título visible. Si se requiere margen superior, aplicar `saltoinicio` al primer párrafo; no dejar una página solo con el encabezado oculto.
 - **REQ**: CSS en hojas externas; prohibidos atributos `style`, bloques `<style>` y estilos autogenerados sin normalizar. Aplicar clases con `class`, preservando el significado del formato que sustituyen.
-- **REQ**: `epl.css` intacto, incluso clases no usadas. Nuevas clases y ajustes en `style.css`; `sgc-toc.css` corresponde al índice HTML y puede personalizarse.
+- **REQ**: la variante elegida de `epl.css` intacta, incluso clases no usadas. Nuevas clases y ajustes en `style.css`; `sgc-toc.css` corresponde al índice HTML y puede personalizarse.
 - **REC**: conservar los estilos aplicables de la base al editar `style.css`. [I-3323] pide adaptar el código de la fuente «en lo posible a las clases ya definidas en el archivo style.css del ePub Base» y crear las clases personales para los demás casos. [I-3324] indica «En style.css: Eliminar los estilos no utilizados (opcional)». [I-345], errores 14–16, aclara que las comprobaciones sobre la hoja obligatoria se refieren a `epl.css` desde la base 2.0.
 - **REC**: espaciamiento vertical en `em`, márgenes laterales en `%`; evitar medidas fijas que no se adapten a fuente y pantalla. Para cambio de escena, preferir `<hr/>` semántico.
 - **REC**: si una combinación de propiedades se repite con significado propio (por ejemplo firmas de cartas), crear una clase común y mantenerla en un solo lugar.

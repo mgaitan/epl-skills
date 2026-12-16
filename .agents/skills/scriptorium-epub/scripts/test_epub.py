@@ -1052,5 +1052,20 @@ def test_parse_required_handles_txt_and_does_not_repeat_xml_errors():
     assert files == before
 
 
+def test_only_exact_extenso_variant_allowed(template_files):
+    files = minimal_book(template_files)
+    name = "OEBPS/Styles/epl.css"
+    files[name] = (
+        files[name]
+        .replace(b"orphans: 0;", b"orphans: 1;")
+        .replace(b"widows: 0;", b"widows: 1;")
+    )
+    assert not any(
+        f["code"] == "EPL_CSS_CHANGED" for f in audit_report(files)["findings"]
+    )
+    files[name] += b"\n"
+    assert_finding(audit_report(files), "EPL_CSS_CHANGED", file=Path(name))
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([str(Path(__file__).resolve()), *sys.argv[1:]]))
