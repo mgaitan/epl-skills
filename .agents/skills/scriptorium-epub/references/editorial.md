@@ -89,6 +89,19 @@ Fuentes: [I-321], [I-322], [I-325].
 - **REC**: indicar `xml:lang` en pasajes de otro idioma. [I-322] pide cursiva y nota aclaratoria para palabras que el original extranjero presentaba en español; no inferirlo sin cotejar ese original.
 - **REQ**: pasar un corrector ortográfico a todo el texto. **REC**: diccionario adecuado al idioma, incluido el EPL si se dispone de él.
 
+<a id="prestamos"></a>
+
+### Préstamos y cambios de idioma
+
+**AGENTE** — Criterio de trabajo para revisar hallazgos de regex y del corrector ortográfico. La frecuencia de una palabra o su presencia en una lista no determina cómo marcarla.
+
+1. Coteja la frase completa con la fuente, incluida la tipografía. Considera la variedad regional, la voz narrativa y la función del término. Distingue un préstamo habitual, una cita en otra lengua, un título, un nombre propio y una palabra mencionada como tal. Agrupa solo apariciones con el mismo uso.
+2. **Cursiva.** Respeta el criterio editorial acordado para el libro. En una revisión conservadora, conserva la redonda de un préstamo integrado en el registro de la obra si así aparece en la fuente. Si se pidió normalización ortotipográfica, evalúa los extranjerismos crudos y las locuciones latinas conforme a ese criterio. Conserva la grafía y el énfasis del autor. Si falta evidencia, mantén el original y anota la duda en el informe.
+3. **Idioma.** Marca con `xml:lang` un cambio real de lengua sobre el fragmento correspondiente. El origen etimológico y la cursiva por sí solos no justifican cambiar la pronunciación del lector de voz. Comprueba el idioma heredado y aprovecha las etiquetas existentes.
+4. Antes de sustituir en lote, revisa las concordancias y separa las excepciones. Comprueba después que se conservaron el texto visible y los límites de las expresiones, sin etiquetas duplicadas. Registra el criterio y las excepciones relevantes para mantener la coherencia en otras revisiones.
+
+Por ejemplo, una novela rioplatense puede conservar «living» en redonda y con el español heredado. En un diálogo en inglés, `<p xml:lang="en">Come in.</p>` indica el idioma sin añadir cursiva. En `la palabra <i>casa</i>` la cursiva metalingüística conserva el idioma del párrafo. Son decisiones contextuales, no una lista de excepciones para todos los libros.
+
 ## 6. Notas: estructura y navegación bidireccional
 Fuentes: [I-314], [I-323].
 - **REQ**: conservar el sistema de notas del ePub Base: llamada enlazada, número en superíndice entre corchetes, destino con identificador y enlace de retorno a la llamada.
