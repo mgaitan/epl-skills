@@ -16,7 +16,7 @@ Aplicar junto con `editorial.md` §§2, 3 y 8. Perfil: ePub Base r2.1 / EPUB2; n
 | Género/subgéneros | `dc:subject` | Un género + 1–5 subgéneros de `../resources/genres.json`, separados por comas. No incluir el tipo Ficción/No Ficción. |
 | Editorial digital | `dc:publisher` | `ePubLibre` según este perfil; no confundir con la editorial de la edición impresa. No implica aprobación del sitio. |
 | Publicación original | `dc:date opf:event="publication"` | Primera publicación de la obra en idioma original, no traducción ni edición escaneada. Año verificado; mes/día convencional solo si se documenta como tal. |
-| Revisión digital | `dc:date opf:event="modification"` | Fecha de modificación del EPUB, no la de la obra original. Mantener la fecha de firma en `titulo.xhtml` actualizada. |
+| Revisión digital | `dc:date opf:event="modification"` | Día del último guardado de la edición digital (`AAAA-MM-DD`). Usa el mismo día en `span.tfecha` de `titulo.xhtml` (`DD.MM.AAAA`). Coteja ambos tras guardar en Sigil. |
 | Identidad del libro | `dc:identifier id="BookId" opf:scheme="UUID"` | `urn:uuid:` + UUID propio. `package@unique-identifier="BookId"`; mismo valor en NCX `dtb:uid`. Conservar al revisar el mismo libro. |
 | Ficha ePL | `dc:identifier opf:scheme="EPL"` | ID numérico real de la ficha. No ISBN, no UUID, no `[dev]`, no número inventado. Si falta, omitir campo en borrador y registrar pendiente. |
 | Revisión del libro | `dc:identifier opf:scheme="revision"` | `0.1` en OPF, `r0.1` en archivo y `ePub r0.1` en portadilla antes de la revisión formal. Aplica el perfil acordado después; para la primera edición final, usa `1.0`/`r1.0`/`ePub r1.0`. No cambiar el `ePub base r2.1` de créditos. |

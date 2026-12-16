@@ -23,6 +23,7 @@ import sys
 import uuid
 import zipfile
 from collections import Counter
+from datetime import date
 from hashlib import file_digest
 from pathlib import Path
 from typing import BinaryIO
@@ -42,6 +43,10 @@ DEFAULT_EPUBCHECK_IMAGE = (
 )
 OPF, DC, XHTML, NCX, XML = nav.OPF, nav.DC, nav.XHTML, nav.NCX, nav.XML
 SVG = "http://www.w3.org/2000/svg"
+CSS_COMMENT = re.compile(r"/\*[\s\S]*?\*/")
+CSS_LINK = re.compile(
+    r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s)]+))\s*\)|@import\s+[\"']([^\"']+)[\"']"
+)
 MEDIA = {
     ".xhtml": "application/xhtml+xml",
     ".html": "application/xhtml+xml",
@@ -483,10 +488,28 @@ class Audit:
             self.error(
                 "PUBLICATION_DATE", self.package, "Falta fecha de publicación original"
             )
-        for date in dates:
-            if not re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", text_of(date).strip()):
+        modified = [
+            text_of(node).strip()
+            for node in dates
+            if node.get(f"{{{OPF}}}event") == "modification"
+        ]
+        modification = None
+        try:
+            if len(modified) != 1 or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", modified[0]):
+                raise ValueError
+            modification = date.fromisoformat(modified[0])
+        except ValueError:
+            self.error(
+                "EPL_MODIFICATION_DATE",
+                self.package,
+                "Debe haber una única fecha de modificación válida en formato AAAA-MM-DD",
+            )
+        for node in dates:
+            if node.get(f"{{{OPF}}}event") == "modification":
+                continue
+            if not re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", text_of(node).strip()):
                 self.warn(
-                    "DATE_REVIEW", self.package, f"Revisar fecha/era: {text_of(date)}"
+                    "DATE_REVIEW", self.package, f"Revisar fecha/era: {text_of(node)}"
                 )
         identifiers = metadata.findall(f"{{{DC}}}identifier")
         uid_node = next(
@@ -547,7 +570,7 @@ class Audit:
         elif ncx_name:
             self.error("NCX", ncx_name, "NCX ilegible")
         self.taxonomy(fields["subject"])
-        self.fixed_pages(fields, revision)
+        self.fixed_pages(fields, revision, modification)
         covers = [
             n.get("content")
             for n in metadata.findall(f"{{{OPF}}}meta")
@@ -604,7 +627,7 @@ class Audit:
                 "Usar un género y 1–5 subgéneros del mismo tipo en resources/genres.json, sin incluir el tipo",
             )
 
-    def fixed_pages(self, fields, revision):
+    def fixed_pages(self, fields, revision, modification):
         containers = {
             "sinopsis.xhtml": "sinopsis",
             "info.xhtml": "info",
@@ -643,11 +666,15 @@ class Audit:
                         "Sinopsis y dc:description difieren; revisar también títulos en cursiva→comillas",
                     )
             if base == "titulo.xhtml":
-                for cls, expected in (
+                checks = [
                     ("ttitulo", fields["title"]),
                     ("tautor", fields["creator"]),
                     ("trevision", f"ePub r{revision}"),
-                ):
+                ]
+                if modification is not None:
+                    year, month, day = modification.isoformat().split("-")
+                    checks.append(("tfecha", f"{day}.{month}.{year}"))
+                for cls, expected in checks:
                     node = next(
                         (
                             e
@@ -656,11 +683,12 @@ class Audit:
                         ),
                         None,
                     )
-                    if compact(text_of(node)) != expected:
+                    actual = compact(text_of(node))
+                    if actual != expected:
                         self.error(
-                            "TITLE_PAGE",
+                            "EPL_MODIFICATION_DATE" if cls == "tfecha" else "TITLE_PAGE",
                             name,
-                            f"{cls} no concuerda con OPF: {expected!r}",
+                            f"El valor de {cls} ({actual!r}) no concuerda con el OPF ({expected!r})",
                         )
 
     def cover_svg(self, size):
@@ -794,7 +822,7 @@ class Audit:
                     continue
                 self.css_links(name, css)
                 if Path(name).name == "style.css":
-                    clean = re.sub(r"/\*[\s\S]*?\*/", "", css)
+                    clean = CSS_COMMENT.sub("", css)
                     if re.search(
                         r"(?:font-variant\s*:\s*small-caps|!important|:(?:first-letter|first-line|before|after|nth-child)\b)",
                         clean,
@@ -821,12 +849,24 @@ class Audit:
                 )
 
     def css_links(self, name, css):
-        css = re.sub(r"/\*[\s\S]*?\*/", "", css)
+        if Path(name).suffix.lower() == ".css" and Path(name).name != "epl.css":
+            for comment in CSS_COMMENT.finditer(css):
+                for match in CSS_LINK.finditer(comment.group()):
+                    value = next(v for v in match.groups() if v is not None)
+                    try:
+                        target, _ = uri_target(name, value)
+                    except (ValueError, UnicodeError):
+                        continue
+                    if target is not None and target not in self.files:
+                        self.warn(
+                            "COMMENTED_CSS_RESOURCE",
+                            name,
+                            f"Ruta a un recurso ausente en un comentario CSS ({value}). Revisar si quedó un ejemplo del ePub Base.",
+                            line=css.count("\n", 0, comment.start() + match.start()) + 1,
+                        )
+        css = CSS_COMMENT.sub("", css)
         # Escapes CSS complejos y cadenas con ')' requieren EPUBCheck/revisión.
-        for match in re.finditer(
-            r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s)]+))\s*\)|@import\s+[\"']([^\"']+)[\"']",
-            css,
-        ):
+        for match in CSS_LINK.finditer(css):
             value = next(v for v in match.groups() if v is not None)
             self.link(name, value, resource=True)
         if "\\" in css:
@@ -867,18 +907,30 @@ class Audit:
                         "NOTE_LABEL", name, f"{ident}: usar <sup>[{number}]</sup>"
                     )
                 # La plantilla coloca ntN en p; aceptar contenedor de varios párrafos.
-                returns = []
+                back_links = []
                 for link in target.iter(f"{{{XHTML}}}a"):
                     try:
-                        returns.append(uri_target(target_name, link.get("href", "")))
+                        destination = uri_target(target_name, link.get("href", ""))
                     except (ValueError, UnicodeError):
                         continue
-                if (name, ident) not in returns:
+                    if destination == (name, ident):
+                        back_links.append(link)
+                if not back_links:
                     self.error(
                         "NOTE_BACK",
                         target_name,
                         f"{target_id}: falta retorno a {name}#{ident}",
                     )
+                doc = self.documents[target_name]
+                for link in back_links:
+                    offset = doc.starts[link]
+                    if not doc.data[offset - 1 : offset].isspace():
+                        self.error(
+                            "NOTE_RETURN_SPACE",
+                            target_name,
+                            f"Dejar un espacio antes del enlace de retorno de {target_id}",
+                            line=doc.data.count(b"\n", 0, offset) + 1,
+                        )
                 if not compact(text_of(target)).startswith(f"[{number}]"):
                     self.error(
                         "NOTE_LABEL",
@@ -1086,7 +1138,11 @@ class Audit:
                 },
                 {
                     "code": "NAVIGATION_SEMANTICS",
-                    "reason": "UID, título y destinos NCX comprobados; etiquetas, orden y cobertura frente a encabezados/TOC HTML requieren regenerar con navigation.py y revisar",
+                    "reason": "Revisar etiquetas, orden y cobertura de NCX y TOC HTML frente a los encabezados. Comprobar también la regeneración reciente en Sigil.",
+                },
+                {
+                    "code": "CSS_SELECTOR_USAGE",
+                    "reason": "Revisar los selectores sin uso de las hojas editables, incluidas las listas separadas por comas. Conservar epl.css intacta.",
                 },
                 {
                     "code": "EDITORIAL_VISUAL",

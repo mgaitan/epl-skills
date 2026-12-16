@@ -36,6 +36,8 @@ OPF_NAME = Path("OEBPS/content.opf")
 NCX_NAME = Path("OEBPS/toc.ncx")
 CHAPTER = Path("OEBPS/Text/capitulo.xhtml")
 NOTES = Path("OEBPS/Text/notas.xhtml")
+TITLE_PAGE = Path("OEBPS/Text/titulo.xhtml")
+STYLE = Path("OEBPS/Styles/style.css")
 ZERO_UUID = "00000000-0000-0000-0000-000000000000"
 SKIPPED_REGEX = {
     "I-3-3.3.2.1.ErrataOrtotipograficas-04",
@@ -138,7 +140,7 @@ def minimal_book(template_files) -> dict[str, bytes]:
     pages = {
         "cubierta": '<div><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 900"><image xlink:href="../Images/cover.jpg" width="600" height="900"/></svg></div>',
         "sinopsis": '<div class="sinopsis"><p>Un viaje por el río.</p></div>',
-        "titulo": '<p class="ttitulo">El río</p><p class="tautor">Ana Ruiz</p><p class="trevision">ePub r1.0</p>',
+        "titulo": '<p class="ttitulo">El río</p><p class="tautor">Ana Ruiz</p><p class="trevision">ePub r1.0</p><p class="tfirma">Editor <span class="tfecha">18.10.2023</span></p>',
         "info": '<div class="info"><p>Edición de prueba. Publicación original de 2020.</p></div>',
         "TOC": '<p><a href="capitulo.xhtml#inicio">El viaje</a></p>',
         "capitulo": '<h1 id="inicio">El viaje</h1><p>El río pasa junto al pueblo. <a id="rf1" href="notas.xhtml#nt1"><sup>[1]</sup></a></p>',
@@ -163,6 +165,9 @@ def minimal_book(template_files) -> dict[str, bytes]:
     }.items():
         metadata.find(f"{{{epub.DC}}}{key}").text = value
     metadata.find(f"{{{epub.DC}}}creator").set(f"{{{epub.OPF}}}file-as", "Ruiz, Ana")
+    metadata.find(
+        f"{{{epub.DC}}}date[@{{{epub.OPF}}}event='modification']"
+    ).text = "2023-10-18"
     for node in list(metadata):
         if node.tag == f"{{{epub.DC}}}contributor" or (
             node.tag == f"{{{epub.OPF}}}meta"
@@ -696,9 +701,58 @@ def test_taxonomy_rejects_type_unknown_duplicates_wrong_case_and_mixed_types(
 
 def test_note_forward_and_return_links_are_valid(template_files):
     report = audit_report(minimal_book(template_files))
-    assert {"NOTE_FORWARD", "NOTE_BACK", "NOTE_LABEL", "ORPHAN_NOTE"}.isdisjoint(
-        f["code"] for f in report["findings"]
+    assert {
+        "NOTE_FORWARD",
+        "NOTE_BACK",
+        "NOTE_RETURN_SPACE",
+        "NOTE_LABEL",
+        "ORPHAN_NOTE",
+    }.isdisjoint(f["code"] for f in report["findings"])
+
+
+def test_title_date_must_match_opf_modification(template_files):
+    files = minimal_book(template_files)
+    files[TITLE_PAGE.as_posix()] = files[TITLE_PAGE.as_posix()].replace(
+        b"18.10.2023", b"17.10.2023"
     )
+    assert_finding(audit_report(files), "EPL_MODIFICATION_DATE", file=TITLE_PAGE)
+
+
+@pytest.mark.parametrize("value", [None, "2023-02-29", "2023"])
+def test_opf_modification_requires_valid_full_date(template_files, value):
+    files = minimal_book(template_files)
+    package = xml(files, OPF_NAME)
+    metadata = package.find(f"{{{epub.OPF}}}metadata")
+    modification = metadata.find(
+        f"{{{epub.DC}}}date[@{{{epub.OPF}}}event='modification']"
+    )
+    if value is None:
+        metadata.remove(modification)
+    else:
+        modification.text = value
+    save_xml(files, OPF_NAME, package)
+    assert_finding(audit_report(files), "EPL_MODIFICATION_DATE", file=OPF_NAME)
+
+
+def test_commented_missing_css_resource_is_reported_without_becoming_a_link(template_files):
+    files = minimal_book(template_files)
+    files[STYLE.as_posix()] += (
+        b"\n/* Example: url(../Images/missing.png). Existing: url(../Images/cover.jpg). */"
+    )
+    report = audit_report(files)
+    [finding] = assert_finding(report, "COMMENTED_CSS_RESOURCE", "warning", STYLE)
+    assert finding["line"] == 2
+    assert "missing.png" in finding["message"]
+    assert "MISSING_TARGET" not in {f["code"] for f in report["findings"]}
+
+
+def test_note_return_requires_space_before_anchor(template_files):
+    files = minimal_book(template_files)
+    files[NOTES.as_posix()] = files[NOTES.as_posix()].replace(
+        b'. <a href="capitulo.xhtml#rf1"', b'.<a href="capitulo.xhtml#rf1"'
+    )
+    [finding] = assert_finding(audit_report(files), "NOTE_RETURN_SPACE", file=NOTES)
+    assert finding["line"] == 4
 
 
 def test_note_forward_must_target_matching_number(template_files):
