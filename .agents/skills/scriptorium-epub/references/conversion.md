@@ -148,3 +148,17 @@ Herramientas del sistema **solo si están disponibles**: comprobar `shutil.which
 - [AnyDoc README](https://github.com/firecrawl/anydoc#readme): formatos, límites PDF/OCR y subida completa.
 - [Binding Python](https://github.com/firecrawl/anydoc/blob/main/python/README.md) y stubs de la wheel 0.2.4: API/modelo/assets, PDF sin `Document`; `main` puede evolucionar respecto a esa release.
 - [PyPI 0.2.4](https://pypi.org/project/firecrawl-anydoc/0.2.4/#files) y [metadatos JSON](https://pypi.org/pypi/firecrawl-anydoc/0.2.4/json): requisito Python y etiquetas de wheels; ayuda local de uv para flags. Sin usar benchmarks comerciales como garantía editorial.
+
+## Cotejo ortográfico según la fuente
+
+Exporta pasajes equivalentes como TXT UTF-8 o XHTML. Separa capítulos o páginas para localizar diferencias. Excluye portada, créditos, cabeceras y notas si solo aparecen de un lado. Clasifica cada tramo por la evidencia disponible, independientemente del formato del archivo. En libros mixtos haz pasadas separadas.
+
+```sh
+uv run --script scripts/compare_words.py --source fuente/cap01.txt --source-type ocr --book libro/OEBPS/Text/cap01.xhtml > cotejo.json
+```
+
+- `digital` para texto digital cuya extracción verificaste. Una discrepancia puede proceder de la conversión o de una corrección deliberada. Si el error ya figuraba en la edición, registra esa procedencia antes de intervenir.
+- `ocr` o `transcription` para reconocimiento o transcripción. Conserva el vínculo con la página. Verifica cada duda en la imagen, sobre todo confusiones de letras, columnas y guiones de fin de línea. Si coinciden dos textos derivados del mismo OCR, pueden compartir un error.
+- `unknown` si falta evidencia. Deja las dudas pendientes. Sin una fuente comparable, omite el cotejo y explica por qué. Nunca restaures automáticamente la lectura de la fuente.
+
+El JSON privado muestra diferencias de frecuencia en ambos sentidos y hasta tres ejemplos por término y lado. Los offsets corresponden al texto extraído con espacios normalizados. El script compara secuencias alfabéticas en NFC sin distinguir mayúsculas. Omite números, puntuación y formato. No detecta reordenamientos ni sustituciones que mantengan las frecuencias. Una lista vacía tampoco certifica ortografía correcta. Revisa las palabras compartidas con el corrector y coteja nombres, regionalismos y usos deliberados antes de corregir. Conserva un registro externo de cambios y dudas.
