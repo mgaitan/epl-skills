@@ -12,7 +12,7 @@ Fuentes: [I-01], [I-311], [I-312], [BASE].
 - **REQ** del perfil EPL: usar el ePub Base común y respetar sus páginas normalizadas; priorizar limpieza y compatibilidad, no limitarse a convertir el formato.
 - **AGENTE**: crear un EPUB no implica publicarlo ni obtener aprobación de EPL. Reservas, admisión de títulos y candidaturas son trámites del sitio [I-04], no requisitos del formato ni comprobaciones de derechos; no condicionan este flujo de creación.
 - **REC**: trabajar sobre una copia de `../resources/epub-base-epl-r2.1.epub`, conservando intacta la plantilla incluida. El manual recomienda usar la última versión disponible; esta referencia se verifica contra r2.1.
-- **REQ**: respetar la presentación de las páginas normalizadas; no modificar `epl.css`. Guardar el CSS en archivos de `Styles`, no dentro del XHTML.
+- **REQ**: respetar la presentación de las páginas normalizadas; conservar `epl.css` salvo el [ajuste de .extenso](local-tools.md) cuando se solicite. Guardar el CSS en archivos de `Styles`, no dentro del XHTML.
 - Plantilla: `Text` contiene `cubierta.xhtml`, `sinopsis.xhtml`, `titulo.xhtml`, `info.xhtml`, `TOC.xhtml`, `dedicatoria.xhtml`, `Section0001.xhtml`, `autor.xhtml`, `notas.xhtml`; no todos son obligatorios en todo libro.
 - `Styles`: `epl.css`, `style.css`, `sgc-toc.css`; `Images`: cubierta, logo, exlibris y recursos que realmente se utilicen. Eliminar `autor.jpg`, `asterisco3.png`, `comilla1.png` y `fuente.png` si no se usan; el nombre de los asteriscos se ha comprobado en [BASE].
 
@@ -80,7 +80,7 @@ Fuentes: [I-321], [I-322], [I-325].
 - **REC**: usar `title` en el encabezado si el texto de la TOC debe diferir del visible, manteniendo su correlación. Un título multilínea puede combinar encabezado y párrafo de subtítulo.
 - **Opción**: encabezado `class="oculto"` para incluir una división sin título visible. Si se requiere margen superior, aplicar `saltoinicio` al primer párrafo; no dejar una página solo con el encabezado oculto.
 - **REQ**: CSS en hojas externas; prohibidos atributos `style`, bloques `<style>` y estilos autogenerados sin normalizar. Aplicar clases con `class`, preservando el significado del formato que sustituyen.
-- **REQ**: `epl.css` intacto, incluso clases no usadas. Nuevas clases y ajustes en `style.css`; `sgc-toc.css` corresponde al índice HTML y puede personalizarse.
+- **REQ**: la variante elegida de `epl.css` intacta, incluso clases no usadas. Nuevas clases y ajustes en `style.css`; `sgc-toc.css` corresponde al índice HTML y puede personalizarse.
 - **REC**: conservar los estilos aplicables de la base al editar `style.css`. [I-3323] pide adaptar el código de la fuente «en lo posible a las clases ya definidas en el archivo style.css del ePub Base» y crear las clases personales para los demás casos. [I-3324] indica «En style.css: Eliminar los estilos no utilizados (opcional)». [I-345], errores 14–16, aclara que las comprobaciones sobre la hoja obligatoria se refieren a `epl.css` desde la base 2.0.
 - **REC**: espaciamiento vertical en `em`, márgenes laterales en `%`; evitar medidas fijas que no se adapten a fuente y pantalla. Para cambio de escena, preferir `<hr/>` semántico.
 - **REC**: si una combinación de propiedades se repite con significado propio (por ejemplo firmas de cartas), crear una clase común y mantenerla en un solo lugar.
@@ -88,6 +88,19 @@ Fuentes: [I-321], [I-322], [I-325].
 - `<i>` para usos tipográficos como extranjerismos no asimilados, nombres científicos, notas musicales, nombres de vehículos, metalenguaje, neologismos, usos jergales/dialectales y apodos junto al nombre; respetar excepciones del manual (animales-personajes o clásicos en redonda).
 - **REC**: indicar `xml:lang` en pasajes de otro idioma. [I-322] pide cursiva y nota aclaratoria para palabras que el original extranjero presentaba en español; no inferirlo sin cotejar ese original.
 - **REQ**: pasar un corrector ortográfico a todo el texto. **REC**: diccionario adecuado al idioma, incluido el EPL si se dispone de él.
+
+<a id="prestamos"></a>
+
+### Préstamos y cambios de idioma
+
+**AGENTE** — Criterio de trabajo para revisar hallazgos de regex y del corrector ortográfico. La frecuencia de una palabra o su presencia en una lista no determina cómo marcarla.
+
+1. Coteja la frase completa con la fuente, incluida la tipografía. Considera la variedad regional, la voz narrativa y la función del término. Distingue un préstamo habitual, una cita en otra lengua, un título, un nombre propio y una palabra mencionada como tal. Agrupa solo apariciones con el mismo uso.
+2. **Cursiva.** Respeta el criterio editorial acordado para el libro. En una revisión conservadora, conserva la redonda de un préstamo integrado en el registro de la obra si así aparece en la fuente. Si se pidió normalización ortotipográfica, evalúa los extranjerismos crudos y las locuciones latinas conforme a ese criterio. Conserva la grafía y el énfasis del autor. Si falta evidencia, mantén el original y anota la duda en el informe.
+3. **Idioma.** Marca con `xml:lang` un cambio real de lengua sobre el fragmento correspondiente. El origen etimológico y la cursiva por sí solos no justifican cambiar la pronunciación del lector de voz. Comprueba el idioma heredado y aprovecha las etiquetas existentes.
+4. Antes de sustituir en lote, revisa las concordancias y separa las excepciones. Comprueba después que se conservaron el texto visible y los límites de las expresiones, sin etiquetas duplicadas. Registra el criterio y las excepciones relevantes para mantener la coherencia en otras revisiones.
+
+Por ejemplo, una novela rioplatense puede conservar «living» en redonda y con el español heredado. En un diálogo en inglés, `<p xml:lang="en">Come in.</p>` indica el idioma sin añadir cursiva. En `la palabra <i>casa</i>` la cursiva metalingüística conserva el idioma del párrafo. Son decisiones contextuales, no una lista de excepciones para todos los libros.
 
 ## 6. Notas: estructura y navegación bidireccional
 Fuentes: [I-314], [I-323].
