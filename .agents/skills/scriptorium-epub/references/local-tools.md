@@ -29,3 +29,13 @@ uv run --python 3.12 --script scripts/epl_validate.py libro.epub \
 El libro EPUB2 debe tener OEBPS/content.opf. Se usa el nombre original para las comprobaciones. En copias temporales se ejecutan FlightCrew, EPUBCheck del paquete, CSS Validator y ePLValidator sin activar correcciones. El JSON contiene SHA-256 y listas por motor con nivel, archivo, línea, mensaje y columna. Salida 1 ante errores o fallos de motor. Una ejecución interrumpida o sin JSON deja la validación pendiente. Repite también el auditor y EPUBCheck independiente.
 
 En el perfil que exige la actualización de `.extenso`, usa exactamente `orphans: 1;` y `widows: 1;` conservando el resto, incluso los finales de línea. No edites la plantilla. La interfaz puede hacer ajustes previos que el modo de diagnóstico omite. Contrasta versiones si la misma etiqueta de accesibilidad se exige en un informe y se rechaza con error 93 en otro. Verifica las características reales antes de declarar accesibilidad o conformidad WCAG.
+
+## Copia privada sin dependencia del INI
+
+Para uso personal, elegí una carpeta privada existente fuera de Git. El destino debe ser nuevo. El script resultante contiene las búsquedas y los reemplazos como datos Python editables. Conserva la dependencia PCRE2 gestionada por uv. No lo publiques ni lo adjuntes a un PR. Conservá el INI para Sigil y para regenerar la copia cuando cambie el catálogo.
+
+```sh
+uv run --script scripts/epl_regex.py reglas.ini --embed ~/privado/epl_regex.py
+~/privado/epl_regex.py --list
+~/privado/epl_regex.py libro/OEBPS/Text/cap*.xhtml > hallazgos.jsonl
+```

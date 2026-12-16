@@ -71,3 +71,18 @@ def test_validation_exit(tmp_path, monkeypatch, capsys, level, status):
     )
     assert epl_validate.main() == status
     assert json.loads(capsys.readouterr().out)["results"]["engine"][0][0] == level
+
+
+def test_private_script(tmp_path):
+    import runpy
+
+    rules = {1: {"Name": "Caso", "Find": r"(a)", "Replace": r"\1"}}
+    out = tmp_path / "local.py"
+    epl_regex.embed(rules, out)
+    assert runpy.run_path(str(out))["PRIVATE_RULES"] == rules
+    with pytest.raises(FileExistsError):
+        epl_regex.embed(rules, out)
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "HEAD").touch()
+    with pytest.raises(ValueError):
+        epl_regex.embed(rules, tmp_path / "tracked.py")

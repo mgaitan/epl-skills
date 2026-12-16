@@ -7,10 +7,40 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
+from pprint import pformat
 from xml.etree import ElementTree as ET
+
+PRIVATE_RULES = None
+
+
+def embed(rules, target):
+    """Produce una copia privada autónoma sin sobrescribir archivos."""
+    path = target.resolve()
+    if any(
+        (parent / ".git").is_file() or (parent / ".git" / "HEAD").is_file()
+        for parent in path.parents
+    ):
+        raise ValueError("Elegí una carpeta privada fuera del repositorio Git")
+    source = Path(__file__).read_text(encoding="utf-8")
+    marker = "PRIVATE_RULES = None"
+    if PRIVATE_RULES is not None:
+        raise ValueError("Generá la copia desde el script original")
+    notice = """# Catálogo privado. Uso libre y gratuito, distribución restringida.
+# Se permite modificarlo bajo responsabilidad propia. Los criterios son
+# del autor y carecen de aval oficial. Revisá cada cambio por separado.
+PRIVATE_RULES = """
+    content = source.replace(marker, notice + pformat(rules, sort_dicts=False), 1)
+    compile(content, str(path), "exec")
+    with os.fdopen(
+        os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700),
+        "w",
+        encoding="utf-8",
+    ) as stream:
+        stream.write(content)
 
 
 def decode(value):
@@ -83,7 +113,13 @@ def main():
     import pcre2 as regex
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("ini", type=Path)
+    if PRIVATE_RULES is None:
+        parser.add_argument("ini", type=Path)
+        parser.add_argument(
+            "--embed",
+            type=Path,
+            help="Crear un script privado con el catálogo incorporado",
+        )
     parser.add_argument("files", type=Path, nargs="*")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--rule", type=int, help="Número mostrado por --list")
@@ -93,7 +129,19 @@ def main():
         help="Confirmar cada cambio y guardar copias en una carpeta nueva",
     )
     args = parser.parse_args()
-    rules = read_rules(args.ini)
+    rules = PRIVATE_RULES
+    if rules is None:
+        try:
+            rules = read_rules(args.ini)
+            if args.embed:
+                if args.files or args.rule is not None or args.review or args.list:
+                    parser.error("Usá --embed solo con el INI y el destino")
+                embed(rules, args.embed)
+                return 0
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.files and args.files[0].suffix.lower() == ".ini":
+        rules = read_rules(args.files.pop(0))
     if args.list:
         for key, row in rules.items():
             print(key, row["Name"])
