@@ -1067,5 +1067,50 @@ def test_only_exact_extenso_variant_allowed(template_files):
     assert_finding(audit_report(files), "EPL_CSS_CHANGED", file=Path(name))
 
 
+@pytest.mark.parametrize("variant", [0, 1])
+def test_finish_sigil(tmp_path, template_files, variant):
+    files = minimal_book(template_files)
+    css = "OEBPS/Styles/epl.css"
+    title = "OEBPS/Text/titulo.xhtml"
+    toc = "OEBPS/Text/TOC.xhtml"
+    files[css] = epub.css_variants(files[css])[variant]
+    files[toc] = files[toc].replace(b'xml:lang="es"', b'xml:lang="fr"')
+    files["OEBPS/content.opf"] = files["OEBPS/content.opf"].replace(b">es<", b">fr<")
+    damaged = dict(files)
+    damaged[css] = files[css].replace(b"\r\n", b"\n")
+    damaged[title] = files[title].replace(b"18.10.2023", b"01.01.2020")
+    damaged[toc] = files[toc].replace(b' xml:lang="fr"', b"")
+    src = write_zip(tmp_path / "source.epub", damaged)
+    out = tmp_path / "copy.epub"
+    again = tmp_path / "again.epub"
+    assert epub.main(["finish-sigil", str(src), str(out)]) == 0
+    assert epub.read_zip(src)[0] == damaged
+    assert epub.read_zip(out)[0] == files
+    epub.finish_sigil(out, again)
+    assert again.read_bytes() == out.read_bytes()
+    assert epub.main(["finish-sigil", str(src), str(src)]) == 2
+    assert epub.read_zip(src)[0] == damaged
+
+
+@pytest.mark.parametrize(
+    "file,old,new",
+    [
+        ("Styles/epl.css", b"orphans: 0;", b"orphans: 3;"),
+        ("Text/titulo.xhtml", b"18.10.2023", b"pendiente"),
+        ("Text/TOC.xhtml", b'xml:lang="es"', b'xml:lang="fr"'),
+        ("content.opf", b"2023-10-18", b"2023-02-30"),
+    ],
+)
+def test_finish_sigil_refuses_ambiguous_input(tmp_path, template_files, file, old, new):
+    files = minimal_book(template_files)
+    name = "OEBPS/" + file
+    assert old in files[name]
+    files[name] = files[name].replace(old, new)
+    src = write_zip(tmp_path / "source.epub", files)
+    out = tmp_path / "copy.epub"
+    assert epub.main(["finish-sigil", str(src), str(out)]) == 2
+    assert not out.exists()
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([str(Path(__file__).resolve()), *sys.argv[1:]]))

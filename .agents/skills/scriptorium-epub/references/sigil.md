@@ -23,6 +23,15 @@ Ejecuta la primera lista desde **Automatización → Ejecutar**, resuelve la con
 
 ## Después del último guardado
 
+Para el perfil EPUB2 r2.1, usa el guardado como entrada y una ruta nueva en una carpeta existente. Desde la carpeta de la skill ejecuta lo siguiente.
+
+```sh
+uv run --script scripts/epub.py finish-sigil trabajo/libro.epub entrega/libro.epub
+uv run --script scripts/epub.py check entrega/libro.epub --json
+```
+
+El cierre toma la fecha de modificación del OPF para actualizar el texto de `span.tfecha` en la portadilla. Añade el idioma único del OPF si falta `xml:lang` en la raíz del índice y recupera los finales de línea de la variante de CSS ya elegida. Mantiene la navegación de Sigil y lista los archivos ajustados. Si hay conflictos de idioma, fechas ambiguas o diferencias adicionales de CSS, sale con código 2. Revisa la causa en el guardado. El cierre no corrige títulos, jerarquías, revisiones ni el contenido del OPF. Si vuelves a guardar en Sigil, repite el cierre y las validaciones con un destino nuevo.
+
 - Compara `TOC.xhtml` con el NCX y los encabezados: etiquetas, fragmentos, orden y jerarquía. Confirma que el texto, la estructura significativa y los enlaces de notas siguen intactos y que `info.xhtml` conserva la estructura del ePub Base. No supongas que todo cambio de Sigil es solo de indentación.
 - Comprueba que `dc:date opf:event="modification"` y `span.tfecha` indiquen el mismo día. Sigil puede actualizar solo el OPF al guardar. Usa la fecha del último guardado y vuelve a comprobar ambos valores en la copia final.
 - Sigil 2.8.6 puede omitir `xml:lang` al crear `TOC.xhtml` y normalizar CRLF a LF en `epl.css` al guardar; ambos cambios se observaron en este flujo. Si hace falta, repón el idioma real en el elemento `html` del índice y restaura los bytes de `epl.css` del perfil elegido (base o ajuste exacto de `.extenso` según [Herramientas locales](local-tools.md)). Haz estos ajustes mínimos en una copia para entregar, después de guardar en Sigil, sin volver a ejecutar `navigation.py` ni reformatear el índice. No añadas `epl.css` al índice HTML nativo solo porque el resto de los XHTML lo enlaza: el `TOC.xhtml` de la base enlaza `sgc-toc.css`.

@@ -5,7 +5,7 @@
 # ///
 """Preparación, empaquetado y auditoría local del perfil EPUB2 ePL r2.1.
 
-No modifica libros al comprobarlos, no autocorrige y no certifica conformidad.
+No modifica libros al comprobarlos, el cierre crea una copia y no certifica conformidad.
 El parser XML seguro se comparte con navigation.py, incluido en esta skill.
 """
 
@@ -947,22 +947,17 @@ class Audit:
     def template_checks(self):
         template, _ = read_zip(TEMPLATE)
         base_css = template["OEBPS/Styles/epl.css"]
-        review_css = base_css.replace(
-            b".extenso {\r\n    orphans: 0;\r\n    widows: 0;",
-            b".extenso {\r\n    orphans: 1;\r\n    widows: 1;",
-        )
         for name, data in self.files.items():
-            if Path(name).name == "epl.css" and data not in (base_css, review_css):
-                detail = (
-                    " Solo cambiaron los finales de línea."
-                    if data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-                    == base_css.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-                    else ""
-                )
+            if Path(name).name == "epl.css" and data not in css_variants(base_css):
+                try:
+                    restore_css(data, base_css)
+                    detail = " Solo cambiaron los finales de línea."
+                except ValueError:
+                    detail = ""
                 self.error(
                     "EPL_CSS_CHANGED",
                     name,
-                    f"epl.css difiere de la base r2.1 distribuida.{detail} Restaurar los bytes de la base.",
+                    f"epl.css difiere de la base r2.1 distribuida.{detail} Revisar la variante del perfil antes de restaurar.",
                 )
             if Path(name).name in ("cover.jpg", "autor.jpg") and data == template.get(
                 "OEBPS/Images/" + Path(name).name
@@ -1204,6 +1199,108 @@ def pack(root: Path, output: Path):
             "El EPUB de salida debe quedar fuera del directorio empaquetado"
         )
     files = read_directory(root)
+    write_archive(files, output)
+
+
+def css_variants(base: bytes):
+    return (
+        base,
+        base.replace(
+            b".extenso {\r\n    orphans: 0;\r\n    widows: 0;",
+            b".extenso {\r\n    orphans: 1;\r\n    widows: 1;",
+        ),
+    )
+
+
+def restore_css(data: bytes, base: bytes) -> bytes:
+    def lf(raw):
+        return raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+    for variant in css_variants(base):
+        if lf(data) == lf(variant):
+            return variant
+    raise ValueError("epl.css tiene cambios adicionales. Revisar sin sobrescribir.")
+
+
+def finish_sigil(book: Path, output: Path):
+    """Ajustes mínimos tras el último guardado de Sigil en el perfil r2.1."""
+    nav.check_symlinks(book)
+    files, _ = read_zip(book)
+    opf, title, toc, css = (
+        "OEBPS/content.opf",
+        "OEBPS/Text/titulo.xhtml",
+        "OEBPS/Text/TOC.xhtml",
+        "OEBPS/Styles/epl.css",
+    )
+    for key in (opf, title, toc, css):
+        if key not in files:
+            raise ValueError(f"Falta {key}")
+    package = nav.parse_xml(Path(opf), files[opf]).tree
+    if package.tag != f"{{{OPF}}}package" or package.get("version") != "2.0":
+        raise ValueError("Se requiere EPUB2 ePL")
+
+    def metadata(field):
+        nodes = package.findall(f"{{{OPF}}}metadata/{{{DC}}}" + field)
+        if len(nodes) != 1:
+            raise ValueError(f"Se requiere un valor único para {field}")
+        return (nodes[0].text or "").strip()
+
+    stamp = metadata(f"date[@{{{OPF}}}event='modification']")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp):
+        raise ValueError("Fecha de modificación no válida en OPF")
+    day = date.fromisoformat(stamp).strftime("%d.%m.%Y").encode("ascii")
+    lang = metadata("language")
+    if not re.fullmatch(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*", lang):
+        raise ValueError("Idioma OPF no compatible")
+    changes = {}
+    for name in (title, toc):
+        raw = files[name]
+        doc = nav.parse_xml(Path(name), raw)
+        element = doc.tree
+        if element.tag != f"{{{XHTML}}}html":
+            raise ValueError(f"XHTML no reconocido en {name}")
+        if name == title:
+            spans = [
+                el
+                for el in element.iter(f"{{{XHTML}}}span")
+                if "tfecha" in el.get("class", "").split()
+            ]
+            if len(spans) != 1 or len(spans[0]):
+                raise ValueError("Se requiere un único span.tfecha con fecha simple")
+            element = spans[0]
+        start = doc.starts[element]
+        tag = re.match(rb"""<(?:[^"'>]|"[^"]*"|'[^']*')*>""", raw[start:])
+        if not tag:
+            raise ValueError(f"No se localizó la etiqueta en {name}")
+        end = start + tag.end()
+        if name == title:
+            match = re.match(rb"\s*([0-9]{2}\.[0-9]{2}\.[0-9]{4})\s*</", raw[end:])
+            if not match:
+                raise ValueError("Revisar el contenido de span.tfecha")
+            updated = raw[: end + match.start(1)] + day + raw[end + match.end(1) :]
+        else:
+            current = element.get(f"{{{XML}}}lang")
+            if any(
+                value is not None and value.lower() != lang.lower()
+                for value in (current, element.get("lang"))
+            ):
+                raise ValueError("Idioma explícito del índice en conflicto con el OPF")
+            if current is not None:
+                continue
+            updated = (
+                raw[: end - 1] + f' xml:lang="{lang}"'.encode("ascii") + raw[end - 1 :]
+            )
+        nav.parse_xml(Path(name), updated)
+        changes[name] = updated
+    template, _ = read_zip(TEMPLATE)
+    changes[css] = restore_css(files[css], template[css])
+    changed = [name for name, data in changes.items() if data != files[name]]
+    write_archive(files | changes, output)
+    print("Ajustes:", ", ".join(changed) or "ninguno")
+
+
+def write_archive(files: dict[str, bytes], output: Path):
+    nav.check_symlinks(output)
     if files.get("mimetype") != MIMETYPE or "META-INF/container.xml" not in files:
         raise ValueError("Falta mimetype exacto o META-INF/container.xml")
     # xb protege archivos existentes; la fecha fija hace reproducible el ZIP.
@@ -1319,6 +1416,12 @@ def main(argv=None) -> int:
     )
     archive.add_argument("directory", type=Path)
     archive.add_argument("output", type=Path)
+    finish = sub.add_parser(
+        "finish-sigil",
+        help="Sincronizar fecha, idioma del índice y finales de línea en una copia nueva",
+    )
+    finish.add_argument("book", type=Path)
+    finish.add_argument("output", type=Path)
     check = sub.add_parser(
         "check", help="Auditoría de solo lectura; no sustituye EPUBCheck"
     )
@@ -1345,6 +1448,8 @@ def main(argv=None) -> int:
     try:
         if args.command == "init":
             initialize(args.directory)
+        elif args.command == "finish-sigil":
+            finish_sigil(args.book, args.output)
         elif args.command == "pack":
             pack(args.directory, args.output)
         else:
