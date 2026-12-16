@@ -9,12 +9,37 @@ import argparse
 import contextlib
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import types
 from pathlib import Path
+
+
+def java(bk, *args):
+    """Conservar solo diagnósticos que el adaptador de cada motor puede leer."""
+    run = subprocess.run(args, capture_output=True, text=True, timeout=120)
+    if run.returncode:
+        jar = Path(args[args.index("-jar") + 1]).name
+        # EPUBCheck lee stderr. El validador CSS combina ambas salidas en español.
+        output = "\n".join((run.stdout, run.stderr)).strip()
+        if jar == "epubcheck.jar":
+            diagnostic = re.search(r"^(?:ERROR|FATAL)\([A-Z]+-\d+\):", run.stderr, re.M)
+        elif jar == "css-validator.jar":
+            diagnostic = (
+                "Disculpas! Hemos encontrado las siguientes errores" in output
+                and re.search(r"^\s*Line\s+:\s+\d+\s+", output, re.M)
+            )
+        else:
+            diagnostic = False
+        if not diagnostic:
+            raise RuntimeError(
+                f"{jar}: Java terminó con código {run.returncode} sin diagnóstico "
+                f"reconocible del validador: {output[:500]}"
+            )
+    return [run.stdout, run.stderr]
 
 
 def validate(epub, plugin, launcher, root):
@@ -66,13 +91,6 @@ def validate(epub, plugin, launcher, root):
     bk.ePL.epub_path = str(book)
     bk.ePL.epub = epub.name
     bk.ePL.pag = str(cuenta_paginas(bk))
-
-    # El wrapper original puede silenciar fallos al iniciar Java.
-    def java(bk, *args):
-        run = subprocess.run(args, capture_output=True, text=True, timeout=120)
-        if run.returncode and not (run.stdout or "ERROR(" in run.stderr):
-            raise RuntimeError(run.stderr or str(run.returncode))
-        return [run.stdout, run.stderr]
 
     engines.jarWrapper = java
     results = {}

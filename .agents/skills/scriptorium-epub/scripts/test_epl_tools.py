@@ -86,3 +86,49 @@ def test_private_script(tmp_path):
     (tmp_path / ".git" / "HEAD").touch()
     with pytest.raises(ValueError):
         epl_regex.embed(rules, tmp_path / "tracked.py")
+
+
+@pytest.mark.parametrize("jar", ["epubcheck.jar", "css-validator.jar"])
+@pytest.mark.parametrize(
+    "stdout,stderr",
+    [
+        (
+            "Error occurred during initialization of VM\nCould not reserve enough space",
+            "",
+        ),
+        ("", "Unable to access jarfile"),
+        ("Validating using EPUB version 2.0.1 rules.", "Exception in thread main"),
+        ("", ""),
+    ],
+)
+def test_java_failure(monkeypatch, jar, stdout, stderr):
+    result = epl_validate.subprocess.CompletedProcess([], 1, stdout, stderr)
+    monkeypatch.setattr(epl_validate.subprocess, "run", lambda *a, **kw: result)
+    with pytest.raises(RuntimeError, match="sin diagnóstico") as error:
+        epl_validate.java(None, "java", "-jar", jar)
+    assert (stdout or stderr) in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "jar,code,stdout,stderr",
+    [
+        ("epubcheck.jar", 0, "No errors or warnings detected.", ""),
+        (
+            "epubcheck.jar",
+            1,
+            "Validation finished",
+            "ERROR(RSC-005): book.epub: invalid",
+        ),
+        ("epubcheck.jar", 1, "", "FATAL(PKG-008): book.epub: unreadable"),
+        (
+            "css-validator.jar",
+            1,
+            "Disculpas! Hemos encontrado las siguientes errores\nLine : 4 invalid",
+            "",
+        ),
+    ],
+)
+def test_java_forwards_validator_output(monkeypatch, jar, code, stdout, stderr):
+    result = epl_validate.subprocess.CompletedProcess([], code, stdout, stderr)
+    monkeypatch.setattr(epl_validate.subprocess, "run", lambda *a, **kw: result)
+    assert epl_validate.java(None, "java", "-jar", jar) == [stdout, stderr]
